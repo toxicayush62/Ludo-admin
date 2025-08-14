@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ludo Pro - Admin Panel</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --bg-dark: #1a1a2e; --bg-light: #292944; --surface: rgba(41, 41, 68, 0.7); --primary: #27ae60; --secondary: #f39c12; --danger: #e74c3c; --info: #3498db; --warning: #f1c40f; --text-light: #f5f6fa; --text-muted: #bdc3c7; --border-color: rgba(255, 255, 255, 0.1); } body.light-mode { --bg-dark: #f0f2f5; --bg-light: #ffffff; --surface: rgba(255, 255, 255, 0.8); --text-light: #1c1e21; --text-muted: #606770; --border-color: rgba(0, 0, 0, 0.1); } * { box-sizing: border-box; margin: 0; padding: 0; } body { font-family: 'Poppins', sans-serif; background: var(--bg-dark); color: var(--text-light); padding: 20px; } #appContainer { display: none; } .main-container { max-width: 1200px; margin: auto; background-color: var(--bg-light); border-radius: 20px; overflow: hidden; } header { display: flex; justify-content: space-between; align-items: center; padding: 10px 20px; background-color: var(--bg-dark); } .panel { padding: 25px; } .admin-toolbar { text-align: center; margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 15px; justify-content: center; } .tournaments-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 20px; } .tournament-card { background: var(--surface); border-radius: 15px; border: 1px solid var(--border-color); padding: 20px; display: flex; flex-direction: column; } .card-header h3 { color: var(--secondary); text-align: center; margin-bottom: 15px; } .card-details { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 15px 0; font-size: 14px; } .detail-item { text-align: center; } .detail-item span { display: block; color: var(--text-muted); font-size: 12px; } .card-footer { margin-top: auto; padding-top: 15px; border-top: 1px solid var(--border-color); text-align: center; display: flex; gap: 10px; justify-content: center; } .approval-section { margin-top: 15px; padding-top: 10px; border-top: 1px solid var(--border-color); } .approval-section h4 { text-align: center; color: var(--text-muted); margin-bottom: 10px; } .approval-list { list-style: none; padding:0; text-align: left; } .approval-list li { background: var(--bg-dark); padding: 10px 15px; border-radius: 8px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; } .approval-list .utr { font-size: 12px; color: var(--text-muted); word-break: break-all; margin-top: 4px; } .approval-list .actions button, .screenshot-link { padding: 5px 8px; font-size: 12px; margin-left: 5px; } .screenshot-link { background: var(--info); color: white; text-decoration: none; border-radius: 4px; display: inline-block; } .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.6); align-items: center; justify-content: center; } .modal-content { background-color: var(--bg-light); padding: 30px; border-radius: 15px; width: 90%; max-width: 700px; position: relative; max-height: 90vh; overflow-y: auto; } .modal-close { position: absolute; top: 15px; right: 20px; font-size: 30px; font-weight: bold; cursor: pointer; } .modal-form .form-group { margin-bottom: 15px; } .modal-form label { display: block; margin-bottom: 8px; font-weight: 600; } .modal-form input, .modal-form textarea { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); background-color: var(--bg-dark); color: var(--text-light); font-size: 16px; font-family: 'Poppins', sans-serif; } .coin-actions { display: flex; align-items: center; gap: 8px; } .coin-actions input { width: 80px; text-align: center; padding: 8px !important; font-size: 14px !important; }
+        
+        #userListContainer {
+            max-height: 60vh;
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Main Application -->
+    <div id="appContainer">
+        <div class="main-container">
+            <header>
+                <span id="welcomeMessage">Welcome, Admin!</span>
+            </header>
+            <div id="adminPanel" class="panel active">
+                <div class="admin-toolbar">
+                    <button class="btn btn-primary" onclick="openModal('tournamentModal')">Create Tournament</button>
+                    <button class="btn btn-secondary" onclick="openModal('settingsModal')">Payment Settings</button>
+                    <button class="btn btn-info" onclick="openModal('withdrawalRequestsModal')">Withdrawal Requests</button>
+                    <button class="btn" style="background:var(--danger); color:white;" onclick="openModal('matchHistoryModal')">Match History</button>
+                    <button class="btn" style="background:var(--warning); color:white;" onclick="openModal('usersModal')">Manage Users</button>
+                    <!-- === NEW: NOTICE BUTTON === -->
+                    <button class="btn" style="background-color: #8e44ad; color: white;" onclick="openModal('noticeModal')">Write Notice</button>
+                </div>
+                <div id="adminTournamentsList" class="tournaments-grid"></div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modals (Tournament, Settings, Withdrawal, Match History, Users) -->
+    <div id="tournamentModal" class="modal">
+        <div class="modal-content">
+            <span class="modal-close" onclick="closeModal('tournamentModal')">&times;</span>
+            <h2 id="modalTitle">Create Tournament</h2>
+            <form id="tournamentForm" class="modal-form" onsubmit="event.preventDefault(); handleTournamentSubmit();">
+                <input type="hidden" id="tournamentId">
+                <div class="form-group"><label for="tournamentName">Name</label><input type="text" id="tournamentName" required></div>
+                <div class="form-group"><label for="entryFee">Entry Fee (₹)</label><input type="number" id="entryFee" required></div>
+                <div class="form-group"><label for="prizePool">Prize Pool (Coins)</label><input type="number" id="prizePool" required></div>
+                <div class="form-group"><label for="maxPlayers">Max Players</label><input type="number" id="maxPlayers" min="2" required></div>
+                <div class="form-group"><label for="matchDate">Date</label><input type="date" id="matchDate" required></div>
+                <div class="form-group"><label for="matchTime">Time</label><input type="time" id="matchTime" required></div>
+                <div class="form-group"><label for="roomCode">Room Code (Optional)</label><input type="text" id="roomCode"></div>
+                <button type="submit" class="btn btn-primary" style="width:100%;">Save Tournament</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="settingsModal" class="modal">
+        <div class="modal-content">
+            <span class="modal-close" onclick="closeModal('settingsModal')">&times;</span>
+            <h2>Payment Settings</h2>
+            <form id="settingsForm" class="modal-form" onsubmit="event.preventDefault(); handleSettingsSubmit();">
+                <div class="form-group"><label for="qrCodeUrl">QR Code Image URL</label><input type="url" id="qrCodeUrl" placeholder="https://example.com/qr.png" required></div>
+                <div class="form-group"><label for="upiId">UPI ID</label><input type="text" id="upiId" placeholder="your-upi@id" required></div>
+                <button type="submit" class="btn btn-primary" style="width:100%;">Save Settings</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="withdrawalRequestsModal" class="modal">
+        <div class="modal-content">
+            <span class="modal-close" onclick="closeModal('withdrawalRequestsModal')">&times;</span>
+            <h2>Pending Withdrawal Requests</h2>
+            <div id="withdrawalListContainer" class="approval-section"></div>
+        </div>
+    </div>
+    
+    <div id="matchHistoryModal" class="modal">
+        <div class="modal-content">
+            <span class="modal-close" onclick="closeModal('matchHistoryModal')">&times;</span>
+            <h2>Pending Result Submissions</h2>
+            <div id="matchHistoryContainer" class="approval-section"></div>
+        </div>
+    </div>
+
+    <div id="usersModal" class="modal">
+        <div class="modal-content">
+            <span class="modal-close" onclick="closeModal('usersModal')">&times;</span>
+            <h2>Manage User Coins</h2>
+            <div id="userListContainer" class="approval-section"></div>
+        </div>
+    </div>
+    
+    <!-- === NEW: NOTICE MODAL === -->
+    <div id="noticeModal" class="modal">
+        <div class="modal-content">
+            <span class="modal-close" onclick="closeModal('noticeModal')">&times;</span>
+            <h2>Write or Update Notice</h2>
+            <form id="noticeForm" class="modal-form" onsubmit="event.preventDefault(); handleNoticeSubmit();">
+                <div class="form-group">
+                    <label for="noticeTextarea">Notice for Users</label>
+                    <textarea id="noticeTextarea" rows="4" placeholder="Enter notice... (Leave empty to remove)"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width:100%;">Save Notice</button>
+            </form>
+        </div>
+    </div>
+
+<script type="module">
+    // Import Firebase modules
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/9.15.0/firebase-app.js";
+    import { getDatabase, ref, onValue, push, set, remove, update, get } from "https://www.gstatic.com/firebasejs/9.15.0/firebase-database.js";
+
+    // --- PASTE YOUR FIREBASE CONFIG HERE ---
+    const firebaseConfig = {
+      apiKey: "AIzaSyDZZzya8aq4SqVNEJ0RiKSzfRoXWDT-0Xs",
+      authDomain: "ludo-tournament-b8191.firebaseapp.com",
+      databaseURL: "https://ludo-tournament-b8191-default-rtdb.firebaseio.com",
+      projectId: "ludo-tournament-b8191",
+      storageBucket: "ludo-tournament-b8191.firebasestorage.app",
+      messagingSenderId: "1042730644450",
+      appId: "1:1042730644450:web:1bda0c429b0d381c5f7fbb",
+      measurementId: "G-ZFJEW1RY6K"
+    };
+    // -----------------------------------------
+
+    // Initialize Firebase
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    // --- GLOBAL VARIABLES ---
+    let allTournaments = {};
+    let allPendingPayments = {};
+    let allWithdrawalRequests = {};
+    let allResultSubmissions = {}; 
+    let allUsers = {};
+    let config = {}; // Global config object
+
+    // --- REALTIME LISTENERS ---
+    function startRealtimeListeners() {
+        onValue(ref(db, 'tournaments'), (snapshot) => {
+            allTournaments = snapshot.val() || {};
+            renderAllTournaments();
+        });
+
+        onValue(ref(db, 'pendingPayments'), (snapshot) => {
+            allPendingPayments = snapshot.val() || {};
+            renderAllTournaments();
+        });
+
+        onValue(ref(db, 'config'), (snapshot) => {
+            config = snapshot.val() || {}; // Update global config
+            document.getElementById('qrCodeUrl').value = config.qrCodeUrl || '';
+            document.getElementById('upiId').value = config.upiId || '';
+        });
+
+        onValue(ref(db, 'withdrawalRequests'), (snapshot) => {
+            allWithdrawalRequests = snapshot.val() || {};
+            if (document.getElementById('withdrawalRequestsModal').style.display === 'flex') {
+                renderWithdrawalRequests();
+            }
+        });
+        
+        onValue(ref(db, 'users'), (snapshot) => {
+            allUsers = snapshot.val() || {};
+            if (document.getElementById('usersModal').style.display === 'flex') {
+                renderUsers();
+            }
+        });
+
+        onValue(ref(db, 'resultSubmissions'), (snapshot) => {
+            allResultSubmissions = snapshot.val() || {};
+            if(document.getElementById('matchHistoryModal').style.display === 'flex') {
+                renderMatchHistory();
+            }
+        });
+    }
+
+    // --- RENDER FUNCTIONS (No changes needed in these) ---
+    function renderAllTournaments() {
+        const adminTournamentsList = document.getElementById('adminTournamentsList');
+        adminTournamentsList.innerHTML = '';
+        if (Object.keys(allTournaments).length === 0) {
+            adminTournamentsList.innerHTML = `<p style="grid-column: 1 / -1; text-align: center; color: var(--text-muted);">No tournaments created yet.</p>`;
+            return;
+        }
+
+        for (const id in allTournaments) {
+            const t = allTournaments[id];
+            const players = t.players ? Object.values(t.players) : [];
+            const pendingApprovals = Object.entries(allPendingPayments).filter(([_, p]) => p.tournamentId === id && p.status === 'pending');
+
+            const card = document.createElement('div');
+            card.className = 'tournament-card';
+            
+            let approvalHtml = '';
+            if (pendingApprovals.length > 0) {
+                approvalHtml = `<div class="approval-section">
+                    <h4>Pending Approvals</h4>
+                    <ul class="approval-list">
+                        ${pendingApprovals.map(([paymentId, p]) => `
+                            <li>
+                                <div>
+                                    <strong>${p.userEmail}</strong>
+                                    <div class="utr">UTR: ${p.utr}</div>
+                                </div>
+                                <div class="actions">
+                                    <button class="btn btn-primary" onclick="handleApproval('${paymentId}', 'approve')">Approve</button>
+                                    <button class="btn btn-danger" onclick="handleApproval('${paymentId}', 'reject')">Reject</button>
+                                </div>
+                            </li>`).join('')}
+                    </ul></div>`;
+            }
+
+            card.innerHTML = `
+                <div class="card-header"><h3>${t.name}</h3></div>
+                <div class="card-details">
+                    <div class="detail-item"><strong>${players.length} / ${t.maxPlayers}</strong><span>Players</span></div>
+                    <div class="detail-item"><strong>₹${t.fee} / ${t.prize} Coins</strong><span>Fee/Prize</span></div>
+                </div>
+                ${approvalHtml}
+                <div class="card-footer">
+                    <button class="btn btn-info" onclick="openModal('tournamentModal', '${id}')">Edit</button>
+                    <button class="btn btn-danger" onclick="deleteTournament('${id}')">Delete</button>
+                </div>`;
+            adminTournamentsList.appendChild(card);
+        }
+    }
+
+    function renderWithdrawalRequests() {
+        const container = document.getElementById('withdrawalListContainer');
+        const pendingWithdrawals = Object.entries(allWithdrawalRequests).filter(([_, req]) => req.status === 'pending');
+        
+        if (pendingWithdrawals.length === 0) {
+            container.innerHTML = '<p style="text-align:center; color:var(--text-muted);">No pending withdrawal requests.</p>';
+            return;
+        }
+
+        container.innerHTML = `<ul class="approval-list">
+            ${pendingWithdrawals.map(([id, req]) => `
+                <li>
+                    <div>
+                        <strong>${req.userEmail}</strong>
+                        <div class="utr">Amount: <strong style="color: var(--secondary);">${req.amount} Coins</strong></div>
+                        <div class="utr">UPI ID: ${req.upiId}</div>
+                        <div class="utr">Mobile: ${req.mobileNumber}</div>
+                    </div>
+                    <div class="actions">
+                        <button class="btn btn-primary" onclick="handleWithdrawal('${id}', 'approve')">Paid</button>
+                        <button class="btn btn-danger" onclick="handleWithdrawal('${id}', 'reject')">Reject</button>
+                    </div>
+                </li>`).join('')}
+        </ul>`;
+    }
+    
+    function renderUsers() {
+        const container = document.getElementById('userListContainer');
+        
+        if (!allUsers || Object.keys(allUsers).length === 0) {
+            container.innerHTML = '<p style="text-align:center; color:var(--text-muted);">No users have registered yet.</p>';
+            return;
+        }
+    
+        const validUsers = Object.entries(allUsers).filter(([uid, user]) => user && user.email);
+
+        if (validUsers.length === 0) {
+            container.innerHTML = '<p style="text-align:center; color:var(--text-muted);">No valid users found to display.</p>';
+            return;
+        }
+    
+        const userListHtml = validUsers.map(([uid, user]) => {
+            return `
+                <li>
+                    <div>
+                        <strong>${user.email}</strong>
+                        <div class="utr">Current Coins: <strong style="color:var(--secondary);">${user.coins || 0}</strong></div>
+                    </div>
+                    <div class="coin-actions">
+                        <input type="number" id="coin-input-${uid}" class="modal-form" placeholder="Amount" min="1">
+                        <button class="btn btn-primary" onclick="handleCoinChange('${uid}', 'add')">+</button>
+                        <button class="btn btn-danger" onclick="handleCoinChange('${uid}', 'remove')">-</button>
+                    </div>
+                </li>`;
+        }).join('');
+    
+        container.innerHTML = `<ul class="approval-list">${userListHtml}</ul>`;
+    }
+    
+    function renderMatchHistory() {
+        const container = document.getElementById('matchHistoryContainer');
+        const pendingResults = Object.entries(allResultSubmissions).filter(([_, res]) => res.status === 'pending');
+        
+        if (pendingResults.length === 0) {
+            container.innerHTML = '<p style="text-align:center; color:var(--text-muted);">No pending results to review.</p>';
+            return;
+        }
+
+        container.innerHTML = `<ul class="approval-list">
+            ${pendingResults.map(([id, res]) => `
+                <li>
+                    <div>
+                        <strong>${res.userEmail}</strong>
+                        <div class="utr">Tournament: ${res.tournamentName}</div>
+                         <div class="utr" style="color: var(--primary);">Claim: <strong>User claims victory</strong></div>
+                    </div>
+                    <div class="actions">
+                        <button class="btn btn-primary" onclick="handleResultApproval('${id}', 'approve')">Approve Win</button>
+                        <button class="btn btn-danger" onclick="handleResultApproval('${id}', 'reject')">Reject</button>
+                    </div>
+                </li>
+            `).join('')}
+        </ul>`;
+    }
+
+    // --- CORE ADMIN LOGIC ---
+    window.handleApproval = (paymentId, action) => {
+        const payment = allPendingPayments[paymentId];
+        if (!payment) { alert('Error: Payment request not found.'); return; }
+
+        if (action === 'approve') {
+            const tournamentRef = ref(db, `tournaments/${payment.tournamentId}`);
+            get(tournamentRef).then(snapshot => {
+                if (!snapshot.exists()) { alert('Error: Tournament not found.'); return; }
+                const tournament = snapshot.val();
+                const players = tournament.players ? Object.values(tournament.players) : [];
+                if (players.length >= tournament.maxPlayers) { alert('Tournament is full. Cannot approve.'); return; }
+
+                set(push(ref(db, `tournaments/${payment.tournamentId}/players`)), payment.userUid)
+                .then(() => remove(ref(db, `pendingPayments/${paymentId}`)));
+            });
+        } else if (action === 'reject') {
+            update(ref(db, `pendingPayments/${paymentId}`), { status: 'rejected' });
+        }
+    };
+    
+    window.deleteTournament = (id) => {
+        if (confirm('Are you sure? This will delete the tournament and all related data.')) {
+            remove(ref(db, 'tournaments/' + id));
+        }
+    };
+
+    window.handleWithdrawal = (requestId, action) => {
+        const request = allWithdrawalRequests[requestId];
+        if (!request) { alert('Error: Request not found.'); return; }
+
+        if (action === 'approve') {
+            update(ref(db, `withdrawalRequests/${requestId}`), { status: 'approved' })
+            .then(() => alert('Request marked as paid.'));
+        } else if (action === 'reject') {
+            get(ref(db, `users/${request.userUid}/coins`)).then(snapshot => {
+                const currentCoins = snapshot.val() || 0;
+                update(ref(db, `users/${request.userUid}`), { coins: currentCoins + request.amount })
+                .then(() => {
+                    update(ref(db, `withdrawalRequests/${requestId}`), { status: 'rejected' });
+                    alert('Request rejected and coins refunded.');
+                });
+            });
+        }
+    };
+
+    window.handleCoinChange = (uid, action) => {
+        const input = document.getElementById(`coin-input-${uid}`);
+        const amount = parseInt(input.value);
+        if (!amount || amount <= 0) { alert('Please enter a valid positive amount.'); return; }
+
+        get(ref(db, `users/${uid}/coins`)).then(snapshot => {
+            const currentCoins = snapshot.val() || 0;
+            let newCoins = (action === 'add') ? currentCoins + amount : currentCoins - amount;
+            if (newCoins < 0) { alert("Cannot remove more coins than the user has."); return; }
+            update(ref(db, `users/${uid}`), { coins: newCoins }).then(() => {
+                alert('User coins updated successfully!');
+                input.value = '';
+            });
+        });
+    };
+    
+    window.handleResultApproval = (submissionId, action) => {
+        const submission = allResultSubmissions[submissionId];
+        if (!submission) { alert('Error: Result submission not found.'); return; }
+
+        if (action === 'approve') {
+            const tournament = allTournaments[submission.tournamentId];
+            if (!tournament) { alert('Error: Original tournament not found!'); return; }
+            
+            const prize = tournament.prize;
+            const userRef = ref(db, `users/${submission.userUid}`);
+            
+            get(userRef).then(snapshot => {
+                let currentCoins = 0;
+                if (snapshot.exists()) {
+                    currentCoins = snapshot.val().coins || 0;
+                } else {
+                    console.warn(`User record for ${submission.userEmail} (UID: ${submission.userUid}) not found. A new record will be created.`);
+                }
+                
+                const newCoins = currentCoins + prize;
+                
+                update(userRef, { email: submission.userEmail, coins: newCoins }).then(() => {
+                    update(ref(db, `resultSubmissions/${submissionId}`), { status: 'approved' });
+                    alert(`${prize} coins awarded to ${submission.userEmail} for winning ${tournament.name}!`);
+                }).catch(error => {
+                    alert(`An error occurred while updating user coins: ${error.message}`);
+                });
+            });
+        } else if (action === 'reject') {
+            update(ref(db, `resultSubmissions/${submissionId}`), { status: 'rejected' })
+            .then(() => alert('Submission has been rejected.'));
+        }
+    };
+
+    // --- MODAL & FORM SUBMISSION LOGIC ---
+    window.handleTournamentSubmit = () => {
+        const id = document.getElementById('tournamentId').value;
+        const tournamentData = { name: document.getElementById('tournamentName').value, fee: parseFloat(document.getElementById('entryFee').value), prize: parseFloat(document.getElementById('prizePool').value), maxPlayers: parseInt(document.getElementById('maxPlayers').value), matchDate: document.getElementById('matchDate').value, matchTime: document.getElementById('matchTime').value, roomCode: document.getElementById('roomCode').value || "", };
+        const targetRef = id ? ref(db, 'tournaments/' + id) : push(ref(db, 'tournaments'));
+        set(targetRef, tournamentData);
+        closeModal('tournamentModal');
+    };
+
+    window.handleSettingsSubmit = () => {
+        const configData = { qrCodeUrl: document.getElementById('qrCodeUrl').value, upiId: document.getElementById('upiId').value };
+        update(ref(db, 'config'), configData).then(() => {
+            alert('Settings Saved!');
+            closeModal('settingsModal');
+        });
+    };
+    
+    // === NEW: NOTICE SUBMISSION LOGIC ===
+    window.handleNoticeSubmit = () => {
+        const noticeText = document.getElementById('noticeTextarea').value;
+        
+        update(ref(db, 'config'), { noticeText: noticeText }).then(() => {
+            alert('Notice saved successfully!');
+            closeModal('noticeModal');
+        }).catch(error => {
+            alert('Error saving notice: ' + error.message);
+        });
+    };
+
+    window.openModal = (modalId, entityId = null) => {
+        const modal = document.getElementById(modalId);
+        
+        if (modalId === 'tournamentModal') {
+            document.getElementById('tournamentForm').reset();
+            document.getElementById('tournamentId').value = '';
+            document.getElementById('modalTitle').innerText = 'Create Tournament';
+            if (entityId && allTournaments[entityId]) {
+                const t = allTournaments[entityId];
+                document.getElementById('modalTitle').innerText = 'Edit Tournament';
+                document.getElementById('tournamentId').value = entityId;
+                document.getElementById('tournamentName').value = t.name;
+                document.getElementById('entryFee').value = t.fee;
+                document.getElementById('prizePool').value = t.prize;
+                document.getElementById('maxPlayers').value = t.maxPlayers;
+                document.getElementById('matchDate').value = t.matchDate;
+                document.getElementById('matchTime').value = t.matchTime;
+                document.getElementById('roomCode').value = t.roomCode || '';
+            }
+        } else if (modalId === 'usersModal') {
+            renderUsers();
+        } else if (modalId === 'withdrawalRequestsModal') {
+            renderWithdrawalRequests();
+        } else if (modalId === 'matchHistoryModal') { 
+            renderMatchHistory();
+        } else if (modalId === 'noticeModal') { // NEW
+            document.getElementById('noticeTextarea').value = config.noticeText || '';
+        }
+
+        modal.style.display = 'flex';
+    };
+
+    window.closeModal = (id) => {
+        document.getElementById(id).style.display = 'none';
+    };
+
+    // --- INITIALIZATION ---
+    document.getElementById('appContainer').style.display = 'block';
+    startRealtimeListeners();
+
+    // Make functions globally accessible
+    window.openModal = openModal;
+    window.closeModal = closeModal;
+    window.handleApproval = handleApproval;
+    window.deleteTournament = deleteTournament;
+    window.handleWithdrawal = handleWithdrawal;
+    window.handleCoinChange = handleCoinChange;
+    window.handleTournamentSubmit = handleTournamentSubmit;
+    window.handleSettingsSubmit = handleSettingsSubmit;
+    window.handleResultApproval = handleResultApproval;
+    window.handleNoticeSubmit = handleNoticeSubmit; // NEW
+
+</script>
+</body>
+</html>
